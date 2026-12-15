@@ -23,11 +23,47 @@ static uint8_t mockResolve(void *entry,uintptr_t opt,void *out){
 static void *target(byte *p){
     int32_t d;memcpy(&d,p+1,4);return p+5+d;
 }
+static void check_all(const char *file){
+    FILE *f=fopen(file,"rb");assert(f&&dialog);
+    uint32_t size,id,n=0,found=0;
+    char en[32770];
+    byte expected[32],actual[32];
+    while(fread(&size,1,4,f)==4){
+        assert(size<sizeof en&&fread(en,1,size,f)==size);
+        en[size]=0;
+        assert(fread(&id,1,4,f)==4);
+        assert(fread(expected,1,32,f)==32);
+        const char *cs=search_labels(db,labels,pool,id,en);
+        if(cs==en)cs=search_labels(dialog,dialog_labels,dialog_pool,id,en);
+        if(cs!=en)found++;
+        assert(fingerprint(cs,actual)&&!memcmp(expected,actual,32));
+        ++n;
+    }
+    assert(feof(f)&&!ferror(f));fclose(f);
+    printf("Native labels: %u records, %u replacements verified.\n",n,found);
+    assert(n>570000);
+}
 int main(int argc,char **argv){
-    assert(argc==2);
+    assert(argc==2||argc==3);
     wcscpy(dir,L"dist\\");
     assert(load_db()&&db->n>22000);
+    if(GetFileAttributesW(L"dist\\DialogyCZ.csb")!=INVALID_FILE_ATTRIBUTES){
+        const Header *old=db;
+        assert(load_dialog()&&dialog->n>450000&&db==old);
+        const char *en="You forget about me?~n~~m~Course not.";
+        const char *cs=lookup(0x5FC406E8,en,0);
+        assert(cs!=en&&strstr(cs,"~n~~m~")&&!strstr(cs,"Course not"));
+        assert(lookup(0x5FC406E9,en,0)==en);
+        assert(lookup(0x5FC406E8,"Wrong",1)[0]=='W');
+        assert(!strcmp(lookup(0x5FC406E8,en,1),cs));
+        assert(!strcmp(lookup(0x5A81D9C2,"You've been inside five years,",0),"Seděla jsi pět let v base,"));
+        assert(!strcmp(lookup(0xAAF4AC02,"And now with you getting out",1),"A teď, když tě pustili z vězení,"));
+        assert(!strcmp(lookup(0xDE829F8D,"Well, you got out early, you know?~n~~m~Uh-huh.",0),
+                       "No jo, vždyť tě pustili dřív, víš?~n~~m~Mhm."));
+        printf("OK: %u dialogue labels, two paths, ID and wording.\n",dialog->n);
+    }
     wcscpy(dir,L"build\\");
+    if(argc==3)check_all(argv[2]);
     printf("Dictionary OK, %u labels.\n",db->n);
     assert(!strcmp(lookup(0xb849cc12,"Stranger",0),"Neznámá"));
     assert(!strcmp(lookup(0x0dbac8d0," Clone Key",1)," Zkopírovat klíč"));

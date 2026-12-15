@@ -1,25 +1,29 @@
-GTA VI česky pro VODKU • v0.1.0-beta.1 • příběhový režim
-Hra 1.0.2.1 • VODKA 0.7.5 • Windows x64
+﻿Čeština do GTA VI pro VODKU · 0.1.0-beta.2
+VODKA 0.7.5 · hra 1.0.2.1 · příběhový režim
 
-1. Vypni hru. Zálohuj předchozí verzi češtiny mimo složku mods.
-2. Zkopíruj všechny čtyři soubory ze složky mods do mods vedle vodka.exe.
-   Ve standardní instalaci je najdeš v %LOCALAPPDATA%\VODKA\mods.
-3. Ve Vodce v Mods zapni Native mods a obě české DLL.
-4. V Settings → Game & Launcher → Game Language zvol English.
-5. Spusť hru a v nastavení titulků zapni Titulky a Jména mluvčích.
+Pro použití celé opravy zkopíruj při ukončené hře všech pět souborů z mods
+do složky mods vedle vodka.exe. Předchozí dvojice DLL a CSB si nejprve
+zálohuj. Zapni Native mods i obě české DLL a ponech jazyk hry English.
+Ve hře zapni titulky. Jména mluvčích pomáhají při kontrole dialogů.
+Nainstalovaná oprava se projeví po úplném ukončení a opětovném spuštění hry.
 
-TitulkyCZ.dll potřebuje TitulkyCZ.csb. RozhraniCZ.dll potřebuje RozhraniCZ.csb.
-Obě dvojice fungují samostatně. Starší pracovní verze mají jiný formát.
-Při aktualizaci vyměň vždy celou dvojici.
+DialogyCZ.csb patří k oběma modulům. Přidává překlad celé repliky
+podle ID a přesného textu. Při vypnutém TitulkyCZ.dll překlad dialogů
+touto cestou nenaběhne. TitulkyCZ.csb je slovník replik i jejich částí.
+RozhraniCZ.csb zahrnuje nabídky, cíle, telefon a další texty.
 
-Když se čeština nenačte, zkontroluj verzi hry, jazyk a soubory .log
-ve stejné složce. Pro vypnutí ukonči hru a v Mods vypni příslušnou DLL.
-Pro odebrání přesuň celou dvojici mimo složku mods.
+Po spuštění hledej v RozhraniCZ.log řádek DialogyCZ s počtem záznamů.
+Přímé zásahy se zapisují samostatně do TitulkyCZ.log.
+Záznam MISS obsahuje číselné ID a otisk nenalezené repliky.
+Chybějící shoda může být také vlastní jméno, zvuk či citoslovce.
+Počítadla se nesčítají, stejná věta může projít více místy.
+Plná anglická znění se do logu standardně neukládají.
 
-Překlad funguje bez internetu a bez modelů. Jde o neoficiální betu
-s výběrovou jazykovou korekturou. Chyby v rodu, slangu a délce vět
-jsou možné, některé texty mohou zůstat anglicky.
+Strojový překlad s cílenou korekturou. Testy nad soubory neověřují vzhled
+všech scén, význam každé věty ani správné rody ve všech větvích příběhu.
+Některá jména, značky, názvy písní a citoslovce zůstávají v původním znění.
+Pro návrat ke staré verzi odlož všech pět souborů mimo mods a vrať zálohu.
 
-Vlastní opravy vysvětluje docs/KOREKTURY.md.
-Postup překladu, kontrolu a omezení najdeš v docs/METODA.md.
+Návod k vlastním úpravám je v docs/KOREKTURY.md. Překlad a testy popisuje
+docs/METODA.md. K hraní kopíruj jen obsah složky mods.
 https://github.com/tomik520i/vodka-gta6-cz

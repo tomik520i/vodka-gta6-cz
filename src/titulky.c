@@ -102,28 +102,83 @@ static const Line *find_line(const char *en){
     }
     return NULL;
 }
+/* Try canonical punctuation only after the verbatim lookup. The offline
+ * builder rejects ambiguous aliases. Never remove formatting / timing. */
+static BOOL normalize_line(const char *s,char *out,size_t cap){
+    const byte *p=(const byte *)s;
+    size_t n=0;
+    BOOL space=FALSE;
+    while(*p){
+        if(n+5>=cap)return FALSE;
+        if(*p==' '||*p=='\t'||*p=='\r'||*p=='\n'||(*p==0xc2&&p[1]==0xa0)){
+            space=n!=0;p+=(*p==0xc2?2:1);continue;
+        }
+        if(space){out[n++]=' ';space=FALSE;}
+        if(*p==0xe2&&p[1]==0x80){
+            if(p[2]==0x98||p[2]==0x99){out[n++]='\'';p+=3;continue;}
+            if(p[2]==0x9c||p[2]==0x9d){out[n++]='"';p+=3;continue;}
+            if(p[2]==0xa6){memcpy(out+n,"...",3);n+=3;p+=3;continue;}
+        }
+        out[n++]=(char)*p++;
+    }
+    out[n]=0;
+    return n&&strcmp(s,out)!=0;
+}
+static volatile LONG normalized,known_cz;
+/* This is for counters only. A matching checksum cannot change a translation. */
+static uint64_t *observed;
+static size_t observed_mask;
+static size_t slot_for(const char *s,BOOL add){
+    if(!observed)return 0;
+    uint64_t v=14695981039346656037ull;
+    for(;*s;++s)v=(v^(unsigned char)*s)*1099511628211ull;
+    if(!v)v=1;
+    size_t i=(size_t)v&observed_mask;
+    for(size_t tries=0;tries<64;++tries){
+        if(observed[i]==v)return 1;
+        if(!observed[i]){if(add)observed[i]=v;break;}
+        i=(i+1)&observed_mask;
+    }
+    return 0;
+}
+static void index_translations(void){
+    size_t n=1;
+    while(n<2ull*db->n)n<<=1;
+    observed_mask=n-1;
+    observed=HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,n*sizeof(*observed));
+    if(!observed)return;
+    for(uint32_t i=0;i<db->n;++i){
+        slot_for(pool+lines[i].cs[0],TRUE);
+        for(unsigned j=1;j<3;++j)if(lines[i].cs[j]!=lines[i].cs[0])
+            slot_for(pool+lines[i].cs[j],TRUE);
+    }
+}
 static const char *translate(const char *en,uint32_t speaker){
     if(!en||!*en||!db)return en;
     const Line *row=find_line(en);
     char trim[6144];
     if(!row){
-        size_t n=strnlen(en,sizeof(trim));
-        if(n<sizeof(trim)&&n&&(en[0]==' '||en[n-1]==' ')){
-            const char *start=en;
-            while(*start==' ')++start;
-            n-=start-en;
-            while(n&&start[n-1]==' ')--n;
-            memcpy(trim,start,n); trim[n]=0; row=find_line(trim);
-        }
+        if(normalize_line(en,trim,sizeof(trim)))row=find_line(trim);
+        if(row)InterlockedIncrement(&normalized);
     }
     unsigned variant=speaker?gender(speaker):0;
     const char *cs=row?pool+row->cs[variant]:en;
     if(row&&variant&&row->cs[1]!=row->cs[2])InterlockedIncrement(&genders);
-    LONG count=InterlockedIncrement(row?&hits:&misses);
-    if(count==1||(count%1000)==0){
-        char msg[160];
-        snprintf(msg,sizeof(msg),"CZ %ld, EN %ld, varianty podle mluvciho %ld, posledni ID %08X\r\n",hits,misses,genders,speaker);
+    BOOL early=!row&&slot_for(en,FALSE);
+    LONG count=InterlockedIncrement(row?&hits:(early?&known_cz:&misses));
+    if(count==1||((hits+misses+known_cz)%25)==0||(!row&&!early&&count<=100)){
+        char msg[256];
+        snprintf(msg,sizeof(msg),"CZ %ld, jiz cesky %ld, bez shody %ld, podle rodu %ld, normalizace %ld, ID %08X (%u)\r\n",hits,known_cz,misses,genders,normalized,speaker,variant);
         logline(msg,FALSE);
+    }
+    if(!row&&!early&&count<=250){
+        byte hash[32];
+        if(fingerprint(en,hash)){
+            char msg[128];
+            int n=snprintf(msg,sizeof(msg),"MISS %08X ",speaker);
+            for(int i=0;i<32;++i)n+=snprintf(msg+n,sizeof(msg)-n,"%02x",hash[i]);
+            strcat(msg,"\r\n");logline(msg,FALSE);
+        }
     }
     if(trace&&count<=5000){
         char msg[2048];
@@ -222,6 +277,7 @@ static DWORD WINAPI start(LPVOID self){
     HANDLE f=beside(L"TitulkyCZ.trace",GENERIC_READ,OPEN_EXISTING);
     if(f!=INVALID_HANDLE_VALUE){trace=TRUE;CloseHandle(f);}
     if(!load_db()){logline("Chybi nebo je poskozen TitulkyCZ.csb.\r\n",FALSE);return 1;}
+    index_translations();
     char msg[160];
     snprintf(msg,sizeof(msg),"Slovnik %u, mluvci %u. Cekam na hru.\r\n",db->n,db->speakers);
     logline(msg,FALSE);

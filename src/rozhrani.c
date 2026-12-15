@@ -15,6 +15,13 @@ typedef struct { char magic[4]; uint32_t n,bytes,crc; } Header;
 static const Header *db;
 static const Label *labels;
 static const char *pool;
+/* Separate optional table of complete dialogue labels. The original UI
+ * dictionary can still be used by itself. Each lookup checks ID and SHA-256. */
+static const Header *dialog;
+static const Label *dialog_labels;
+static const char *dialog_pool;
+static volatile LONG dialog_hits;
+static BOOL trace_ids;
 static wchar_t dir[2048];
 static volatile LONG hits[2];
 
@@ -61,9 +68,9 @@ static BOOL parse(const Header *h,DWORD size) {
     db=h;labels=a;pool=p;
     return TRUE;
 }
-static BOOL load_db(void) {
+static BOOL load_file(const wchar_t *filename) {
     if(!open_hash())return FALSE;
-    HANDLE f=beside(L"RozhraniCZ.csb",GENERIC_READ,OPEN_EXISTING);
+    HANDLE f=beside(filename,GENERIC_READ,OPEN_EXISTING);
     if(f==INVALID_HANDLE_VALUE)return FALSE;
     LARGE_INTEGER size;
     BOOL ok=FALSE;
@@ -78,28 +85,54 @@ static BOOL load_db(void) {
     CloseHandle(f); return ok;
 }
 
-static const char *lookup(uint32_t hash,const char *en,unsigned route) {
-    if(!en||!*en||!db)return en;
+static BOOL load_db(void) {return load_file(L"RozhraniCZ.csb");}
+static BOOL load_dialog(void) {
+    const Header *ui=db;
+    const Label *a=labels;
+    const char *p=pool;
+    if(!ui||!load_file(L"DialogyCZ.csb"))return FALSE;
+    dialog=db;dialog_labels=labels;dialog_pool=pool;
+    db=ui;labels=a;pool=p;
+    return TRUE;
+}
+static const char *search_labels(const Header *table,const Label *index,const char *data,
+                                 uint32_t hash,const char *en) {
     byte key[32];BOOL ready=FALSE;
-    uint32_t lo=0,hi=db->n;
+    uint32_t lo=0,hi=table->n;
     while(lo<hi){
         uint32_t m=lo+((hi-lo)>>1);
-        const Label *row=labels+m;
+        const Label *row=index+m;
         if(hash<row->hash)hi=m;
         else if(hash>row->hash)lo=m+1;
         else{
             if(!ready){if(!fingerprint(en,key))return en;ready=TRUE;}
-            int cmp=memcmp(key,pool+row->en,32);
+            int cmp=memcmp(key,data+row->en,32);
             if(cmp<0)hi=m;
             else if(cmp>0)lo=m+1;
-            else{
-                if(!hits[route]&&InterlockedCompareExchange(hits+route,1,0)==0)
-                    logline(route?"Prvni preklad widgetu OK.\r\n":"Prvni preklad textu OK.\r\n",FALSE);
-                return pool+row->cs;
-            }
+            else return data+row->cs;
         }
     }
     return en;
+}
+static const char *lookup(uint32_t hash,const char *en,unsigned route) {
+    if(!en||!*en||!db)return en;
+    const char *cs=search_labels(db,labels,pool,hash,en);
+    if(cs!=en){
+        if(!hits[route]&&InterlockedCompareExchange(hits+route,1,0)==0)
+            logline(route?"Prvni preklad widgetu OK.\r\n":"Prvni preklad textu OK.\r\n",FALSE);
+        return cs;
+    }
+    if(!dialog)return en;
+    cs=search_labels(dialog,dialog_labels,dialog_pool,hash,en);
+    if(cs!=en){
+        LONG n=InterlockedIncrement(&dialog_hits);
+        if(n<=8||n%100==0||(trace_ids&&n<=5000)){
+            char msg[100];
+            snprintf(msg,sizeof(msg),"DialogyCZ %ld, ID %08X, cesta %u.\r\n",n,hash,route);
+            logline(msg,FALSE);
+        }
+    }
+    return cs;
 }
 typedef const char *(*GetText)(void*,uint32_t,uintptr_t);
 typedef uint8_t (*Resolve)(void*,uintptr_t,void*);
@@ -203,6 +236,8 @@ static DWORD WINAPI start(LPVOID self){
     if(!n||n>=2048||!wcsrchr(dir,L'\\'))return 0;
     wcsrchr(dir,L'\\')[1]=0;
     logline("RozhraniCZ / VODKA 0.7.5 / GTA VI 1.0.2.1\r\n",TRUE);
+    HANDLE trace=beside(L"TitulkyCZ.trace",GENERIC_READ,OPEN_EXISTING);
+    if(trace!=INVALID_HANDLE_VALUE){trace_ids=TRUE;CloseHandle(trace);}
     if(!load_db()){logline("Chybi nebo je poskozen RozhraniCZ.csb.\r\n",FALSE);return 1;}
     char msg[160];
     snprintf(msg,sizeof(msg),"Slovnik %u. Cekam na hru.\r\n",db->n);
@@ -210,6 +245,12 @@ static DWORD WINAPI start(LPVOID self){
     for(int i=0;i<3000;i++){
         HMODULE mod=GetModuleHandleW(L"larp-image-b99f876b74d4a77f.dll");
         if(mod){
+            /* The launcher may load the UI module first. */
+            for(unsigned wait=0;wait<25&&!GetModuleHandleW(L"TitulkyCZ.dll");++wait)Sleep(20);
+            if(GetModuleHandleW(L"TitulkyCZ.dll")&&load_dialog()){
+                snprintf(msg,sizeof(msg),"DialogyCZ: %u replik podle ID.\r\n",dialog->n);
+                logline(msg,FALSE);
+            }else logline("DialogyCZ nenacteny, pouze rozhrani.\r\n",FALSE);
             if(!install((byte*)mod)){
                 logline("Neznama verze, konflikt nebo nedostupne misto pro mod.\r\n",FALSE);return 1;
             }

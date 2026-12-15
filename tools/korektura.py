@@ -112,6 +112,23 @@ def revision(path, magic, items):
     check(edits,'Soubor oprav je prázdný')
     return edits
 
+def scene_items(items, label):
+    """Keep the original order of a candidate sequence when exporting edits."""
+    label = label.upper()
+    check(re.fullmatch('[0-9A-F]{8}', label), 'Zadej osm znaků ID repliky.')
+    index = Path(__file__).with_name('sceny.tsv')
+    with index.open(encoding='ascii') as f:
+        chosen = next((line.split() for line in f if label in line), None)
+    check(chosen and label in chosen, 'Toto ID nemá známou skupinu. Použij --id.')
+    wanted = dict.fromkeys(chosen)
+    for key in items:
+        code = key[:8]
+        if code in wanted:
+            check(wanted[code] is None, 'Nejednoznačné ID. Použij --id.')
+            wanted[code] = key
+    check(all(wanted.values()), 'Slovník neodpovídá seznamu scén. Použij DialogyCZ.csb ze stejné verze.')
+    return ((k, items[k]) for k in wanted.values())
+
 def main():
     parser = argparse.ArgumentParser(description='Kontrola a úpravy českého slovníku bez přístupu ke hře nebo síti.')
     cmd = parser.add_subparsers(dest='operation',required=True)
@@ -122,6 +139,7 @@ def main():
             group=sub.add_mutually_exclusive_group(required=True)
             group.add_argument('--text',help='Část českého textu')
             group.add_argument('--id',help='Začátek ID, u rozhraní např. EB2C3A0A')
+            group.add_argument('--scena',help='Související repliky v DialogyCZ.csb podle osmimístného ID')
             group.add_argument('--original',help='Přesný anglický řetězec včetně mezer a značek')
             group.add_argument('--vse',action='store_true')
             sub.add_argument('--ven',type=Path,required=True,help='Nový soubor JSONL')
@@ -139,14 +157,18 @@ def main():
         if args.original is not None:
             digest = hashlib.sha256(args.original.encode()).hexdigest()
         def match(key, texts):
-            if args.vse:return True
+            if args.vse or args.scena is not None:return True
             if args.original is not None:return key.endswith(digest)
             if args.id is not None:return key.casefold().startswith(args.id.casefold())
             return any(args.text.casefold() in s.casefold() for s in texts)
         count=0
         output=None
         try:
-            for key, texts in items.items():
+            rows = items.items()
+            if args.scena is not None:
+                check(magic == UI, 'Pro --scena otevři DialogyCZ.csb.')
+                rows = scene_items(items, args.scena)
+            for key, texts in rows:
                 if not match(key,texts):continue
                 if output is None:output=args.ven.open('x',encoding='utf8',newline='\n')
                 obj={'id':key,**dict(zip(FIELDS[magic],texts))}

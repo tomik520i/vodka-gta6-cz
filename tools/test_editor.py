@@ -1,4 +1,4 @@
-"""End-to-end tests, using only the two dictionaries in dist/ and disposable output."""
+"""End-to-end tests using the release dictionaries and disposable output."""
 import hashlib
 import json
 from pathlib import Path
@@ -12,6 +12,7 @@ BASE=Path(__file__).resolve().parent
 DIST=BASE.parent/'dist'
 SUB=DIST/'TitulkyCZ.csb'
 UI=DIST/'RozhraniCZ.csb'
+DIALOG=DIST/'DialogyCZ.csb'
 def run(*args,ok=True):
     p=subprocess.run([sys.executable,'-X','utf8',str(BASE/'korektura.py'),*map(str,args)],
                      capture_output=True,text=True,encoding='utf8')
@@ -20,8 +21,21 @@ def run(*args,ok=True):
 
 class TestEditor(unittest.TestCase):
     def test_roundtrip(self):
-        for pack in (UI,SUB):
+        for pack in (UI,SUB,DIALOG):
             self.assertEqual(k.encode(*k.read(pack)),pack.read_bytes())
+    def test_scene(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/'scena.jsonl'
+            run('vypsat',DIALOG,'--scena','5a81d9c2','--ven',p)
+            rows=[json.loads(line) for line in p.read_text('utf8').splitlines()]
+            ids=[row['id'][:8] for row in rows]
+            self.assertLess(ids.index('AAF4AC02'),ids.index('5A81D9C2'))
+            self.assertGreater(len(rows),20)
+            self.assertEqual(len(ids),len(set(ids)))
+            self.assertIn('base',rows[ids.index('5A81D9C2')]['text'])
+            p2=Path(tmp)/'chyba.jsonl'
+            run('vypsat',DIALOG,'--scena','5A81','--ven',p2,ok=False)
+            self.assertFalse(p2.exists())
     def test_phone(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'andy.jsonl'
