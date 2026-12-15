@@ -1,0 +1,16 @@
+/dist/
+/build/
+/release/
+__pycache__/
+*.pyc
+*.log
+*.trace
+*.csb
+*.dll
+*.lib
+*.exe
+*.zip
+*.sqlite*
+*.jsonl
+.env
+.env.*

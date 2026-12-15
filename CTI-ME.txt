@@ -1,0 +1,25 @@
+GTA VI česky pro VODKU • v0.1.0-beta.1 • příběhový režim
+Hra 1.0.2.1 • VODKA 0.7.5 • Windows x64
+
+1. Vypni hru. Zálohuj předchozí verzi češtiny mimo složku mods.
+2. Zkopíruj všechny čtyři soubory ze složky mods do mods vedle vodka.exe.
+   Ve standardní instalaci je najdeš v %LOCALAPPDATA%\VODKA\mods.
+3. Ve Vodce v Mods zapni Native mods a obě české DLL.
+4. V Settings → Game & Launcher → Game Language zvol English.
+5. Spusť hru a v nastavení titulků zapni Titulky a Jména mluvčích.
+
+TitulkyCZ.dll potřebuje TitulkyCZ.csb. RozhraniCZ.dll potřebuje RozhraniCZ.csb.
+Obě dvojice fungují samostatně. Starší pracovní verze mají jiný formát.
+Při aktualizaci vyměň vždy celou dvojici.
+
+Když se čeština nenačte, zkontroluj verzi hry, jazyk a soubory .log
+ve stejné složce. Pro vypnutí ukonči hru a v Mods vypni příslušnou DLL.
+Pro odebrání přesuň celou dvojici mimo složku mods.
+
+Překlad funguje bez internetu a bez modelů. Jde o neoficiální betu
+s výběrovou jazykovou korekturou. Chyby v rodu, slangu a délce vět
+jsou možné, některé texty mohou zůstat anglicky.
+
+Vlastní opravy vysvětluje docs/KOREKTURY.md.
+Postup překladu, kontrolu a omezení najdeš v docs/METODA.md.
+https://github.com/tomik520i/vodka-gta6-cz
